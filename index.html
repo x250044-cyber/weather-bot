@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Weather Bot</title>
+	
+  <style>
+	.forecast {
+  display: flex;
+  justify-content: center;
+  gap: 15px;
+  margin-top: 25px;
+  flex-wrap: wrap;
+}
+.day-card {
+  background: white;
+  padding: 15px 20px;
+  border-radius: 15px;
+  box-shadow: 0 3px 8px rgba(0,0,0,0.15);
+  min-width: 90px;
+}
+.day-card .icon { font-size: 36px; }
+.day-card .name { font-weight: bold; }
+    body { font-family: Arial, sans-serif; text-align: center; background:#F8C8DC; }
+
+    /* the bot's head */
+    .bot {
+      width: 160px; height: 160px;
+      background: #FF69B4;
+      border-radius: 50%;
+      margin: 40px auto 10px;
+      position: relative;
+      animation: bounce 1.5s infinite;
+    }
+
+    /* eyes */
+    .eye {
+      width: 25px; height: 20px;
+      background: #333;
+      border-radius: 50%;
+      position: absolute; top: 55px;
+    }
+    .eye.left { left: 40px; }
+    .eye.right { right: 40px; }
+
+    /* smiling mouth */
+    .mouth {
+      width: 50px; height: 25px;
+      border-bottom: 5px solid #333;
+      border-radius: 0 0 50px 50px;
+      position: absolute; bottom: 40px; left: 55px;
+    }
+
+    /* moods: these change the look */
+    .bot.rainy { background: #9ec5e8; }
+    .bot.rainy .mouth {
+      border-bottom: none;
+      border-top: 5px solid #333;
+      border-radius: 50px 50px 0 0;
+      bottom: 35px;
+    }
+    .bot.hot { background: #ff9966; }
+    .bot.cold { background: #b3e5fc; animation: shiver 0.2s infinite; }
+
+    /* animations */
+    @keyframes bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-15px); }
+    }
+    @keyframes shiver {
+      0%, 100% { transform: translateX(-3px); }
+      50% { transform: translateX(3px); }
+    }
+
+    #result { font-size: 20px; margin-top: 20px; }
+	/* speech bubble */
+.bubble {
+  background: white;
+  display: inline-block;
+  padding: 15px 25px;
+  border-radius: 20px;
+  font-size: 20px;
+  position: relative;
+  margin-top: 20px;
+  box-shadow: 0 3px 8px rgba(0,0,0,0.15);
+}
+/* little triangle pointing up at the bot */
+.bubble::after {
+  content: "";
+  position: absolute;
+  top: -12px; left: 50%;
+  margin-left: -12px;
+  border: 12px solid transparent;
+  border-top: none;
+  border-bottom-color: white;
+}
+
+/* blinking eyes */
+.eye { animation: blink 4s infinite; }
+@keyframes blink {
+  0%, 94%, 100% { transform: scaleY(1); }
+  97% { transform: scaleY(0.1); }
+}
+ input { padding: 10px; font-size: 16px; border-radius: 10px; border: 2px solid #999; }
+button { padding: 10px 16px; font-size: 16px; border-radius: 10px; border: none; background: #ffd966; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="bot" id="bot">
+    <div class="eye left"></div>
+    <div class="eye right"></div>
+    <div class="mouth"></div>
+  </div>
+ <div>
+  <input type="text" id="city" placeholder="Type a city..." />
+  <button onclick="searchCity()">Ask the bot</button>
+</div>
+  <div class="bubble" id="result">Loading...</div>
+  <div class="forecast" id="forecast"></div>
+
+  <script>
+    const messages = {
+  sunny: ["Enjoy the day! ☀️", "Perfect weather, go outside!", "Sunshine mood: ON 😎"],
+  rainy: ["Take an umbrella! ☔", "Puddle jumping time!", "Stay dry out there!"],
+  hot:   ["It's hot, drink water! 🥵", "Sunscreen time!", "Stay in the shade today!"],
+  cold:  ["Brr, wear a jacket! 🧣", "Hot chai weather ☕", "Bundle up!"]
+};
+
+// Step 1: turn a city name into coordinates
+function searchCity() {
+  const city = document.getElementById("city").value;
+  if (city === "") {
+    document.getElementById("result").textContent = "Please type a city first!";
+    return;
+  }
+
+  const geoUrl = "https://geocoding-api.open-meteo.com/v1/search?name=" + city + "&count=1";
+
+  fetch(geoUrl)
+    .then(response => response.json())
+    .then(data => {
+      if (!data.results) {
+        document.getElementById("result").textContent = "Hmm, I can't find that city 🤔";
+        return;
+      }
+      const place = data.results[0];
+      getWeather(place.latitude, place.longitude, place.name);
+    });
+}
+// turns the weather service's code number into an emoji
+function weatherIcon(code) {
+  if (code === 0) return "☀️";
+  if (code <= 3) return "⛅";
+  if (code <= 48) return "🌫️";
+  if (code <= 67) return "🌧️";
+  if (code <= 77) return "❄️";
+  if (code <= 82) return "🌦️";
+  return "⛈️";
+}
+
+// Step 2: get the weather for those coordinates
+function getWeather(lat, lon, name) {
+  const url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat +
+              "&longitude=" + lon +
+              "&current=temperature_2m,precipitation" +
+              "&daily=weather_code,temperature_2m_max,temperature_2m_min" +
+              "&timezone=auto&forecast_days=3";
+
+  fetch(url)
+    .then(response => response.json())
+    .then(data => {
+      const temp = data.current.temperature_2m;
+      const rain = data.current.precipitation;
+
+      let mood = "sunny";
+      if (rain > 0) {
+        mood = "rainy";
+      } else if (temp > 32) {
+        mood = "hot";
+      } else if (temp < 15) {
+        mood = "cold";
+      }
+
+      const list = messages[mood];
+      const advice = list[Math.floor(Math.random() * list.length)];
+
+      document.getElementById("bot").className = "bot " + mood;
+      document.getElementById("result").textContent =
+        name + ": " + temp + "°C. " + advice;
+
+      // 3-day forecast cards
+      const box = document.getElementById("forecast");
+      box.innerHTML = "";
+
+      for (let i = 0; i < 2; i++) {
+        const date = new Date(data.daily.time[i] + "T00:00");
+        const dayName = date.toLocaleDateString("en-US", { weekday: "short" });
+        const high = data.daily.temperature_2m_max[i];
+        const low = data.daily.temperature_2m_min[i];
+        const icon = weatherIcon(data.daily.weather_code[i]);
+
+        box.innerHTML +=
+          '<div class="day-card">' +
+            '<div class="name">' + dayName + '</div>' +
+            '<div class="icon">' + icon + '</div>' +
+            '<div>' + high + '° / ' + low + '°</div>' +
+          '</div>';
+      }
+    });
+}// show a default city when the page opens
+getWeather(19.07, 72.87, "Mumbai");
+
+document.getElementById("city").addEventListener("keydown", function(event) {
+  if (event.key === "Enter") {
+    searchCity();
+  }
+});
+       
+  </script>
+</body>
+</html>
